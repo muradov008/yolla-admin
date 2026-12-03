@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Extract Yolla
-        run: unzip -o yolla_brand_v3_3.zip -d project
+        run: unzip -o yolla_v4_2.zip -d project
 
       - uses: actions/setup-java@v4
         with:
@@ -57,8 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - run: unzip -o yolla_brand_v3_3.zip -d project
-
+      - run: unzip -o yolla_v4_2.zip -d project
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

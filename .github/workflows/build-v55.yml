@@ -1,0 +1,70 @@
+name: Yolla v5.5 ZIP Build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [customer, courier]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract exact v5.5 source
+        run: |
+          test -f yolla_v5_5_android.zip
+          echo "Source SHA256: $(sha256sum yolla_v5_5_android.zip)"
+          mkdir -p build-source
+          unzip -q yolla_v5_5_android.zip -d build-source
+          grep -Fx 'version: 5.5.0+55' build-source/customer/pubspec.yaml
+          grep -Fx 'version: 5.4.0+54' build-source/courier/pubspec.yaml
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate Android project and build
+        working-directory: build-source/${{ matrix.app }}
+        env:
+          MAPS_KEY: ${{ secrets.ANDROID_MAPS_KEY }}
+        run: |
+          cp pubspec.yaml /tmp/yolla-pubspec.yaml
+          cp -r lib /tmp/yolla-lib
+          flutter create --platforms=android --org az.yolla --project-name yolla_${{ matrix.app }} .
+          cp /tmp/yolla-pubspec.yaml pubspec.yaml
+          rm -rf lib && cp -r /tmp/yolla-lib lib
+          python3 ../scripts/manifest.py '${{ matrix.app }}'
+          flutter pub get
+          flutter build apk --debug --dart-define-from-file=supabase.public.json
+          cp build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/Yolla-${{ matrix.app }}-v5.5.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Yolla-${{ matrix.app }}-v5.5-APK
+          path: build-source/${{ matrix.app }}/build/app/outputs/flutter-apk/Yolla-${{ matrix.app }}-v5.5.apk
+          if-no-files-found: error
+  admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract exact v5.5 source
+        run: |
+          test -f yolla_v5_5_android.zip
+          echo "Source SHA256: $(sha256sum yolla_v5_5_android.zip)"
+          mkdir -p build-source
+          unzip -q yolla_v5_5_android.zip -d build-source
+          grep -Fx 'version: 5.5.0+55' build-source/customer/pubspec.yaml
+          grep -Fx 'version: 5.4.0+54' build-source/courier/pubspec.yaml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install && npm run build
+        working-directory: build-source/admin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Yolla-Admin-v5.5-Netlify
+          path: build-source/admin/dist
+          if-no-files-found: error
